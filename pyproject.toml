@@ -1,3 +1,8 @@
+[build-system]
+# https://github.com/pypa/setuptools-scm/tree/v9.2.2?tab=readme-ov-file#pyprojecttoml-usage
+requires = ["setuptools>=80", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
 [tool.setuptools_scm]
 # > AssertionError: cant parse version docker/0.1.0-amd64
 # https://github.com/pypa/setuptools_scm/blob/master/src/setuptools_scm/git.py#L15
