@@ -193,31 +193,24 @@ class _State:
         )
         package_metadata = importlib.metadata.metadata(__name__)
         unique_id_prefix = "systemctl-mqtt-" + hostname
-        config = {
-            "device": {"identifiers": [hostname], "name": hostname},
-            "origin": {
-                "name": package_metadata["Name"],
-                "sw_version": package_metadata["Version"],
-                "support_url": package_metadata["Home-page"],
-            },
-            "availability": {"topic": self.mqtt_availability_topic},
-            "components": {
-                "logind/preparing-for-shutdown": {
-                    "unique_id": unique_id_prefix + "-logind-preparing-for-shutdown",
-                    "default_entity_id": f"binary_sensor.{hostname}_logind_preparing_for_shutdown",
-                    "name": "preparing for shutdown",  # home assistant prepends device name
-                    "platform": "binary_sensor",
-                    "state_topic": self._preparing_for_shutdown_topic,
-                    # pylint: disable=protected-access
-                    "payload_on": systemctl_mqtt._mqtt.encode_bool(True),
-                    "payload_off": systemctl_mqtt._mqtt.encode_bool(False),
-                },
+        components: dict[
+            str,
+            # pylint: disable-next=protected-access
+            systemctl_mqtt._homeassistant.MQTTDeviceDiscoveryComponentConfig,
+        ] = {
+            "logind/preparing-for-shutdown": {
+                "unique_id": unique_id_prefix + "-logind-preparing-for-shutdown",
+                "default_entity_id": f"binary_sensor.{hostname}_logind_preparing_for_shutdown",
+                "name": "preparing for shutdown",  # home assistant prepends device name
+                "platform": "binary_sensor",
+                "state_topic": self._preparing_for_shutdown_topic,
+                # pylint: disable=protected-access
+                "payload_on": systemctl_mqtt._mqtt.encode_bool(True),
+                "payload_off": systemctl_mqtt._mqtt.encode_bool(False),
             },
         }
         for mqtt_topic_suffix in _MQTT_TOPIC_SUFFIX_ACTION_MAPPING.keys():
-            # false positive warning by mypy:
-            # > Unsupported target for indexed assignment
-            config["components"]["logind/" + mqtt_topic_suffix] = {  # type: ignore
+            components["logind/" + mqtt_topic_suffix] = {
                 "unique_id": unique_id_prefix + "-logind-" + mqtt_topic_suffix,
                 "default_entity_id": f"button.{hostname}"
                 + "_logind_"
@@ -227,7 +220,7 @@ class _State:
                 "command_topic": self.mqtt_topic_prefix + "/" + mqtt_topic_suffix,
             }
         for unit_name in self._monitored_system_unit_names:
-            config["components"]["unit/system/" + unit_name + "/active-state"] = {  # type: ignore
+            components["unit/system/" + unit_name + "/active-state"] = {
                 "unique_id": f"{unique_id_prefix}-unit-system-{unit_name}-active-state",
                 "default_entity_id": f"sensor.{hostname}_unit_system_{unit_name}_active_state",
                 "name": f"{unit_name} active state",
@@ -245,7 +238,7 @@ class _State:
                 ("isolate", _MQTTActionIsolateUnit),
             ]:
                 if action_class(unit_name).is_allowed():
-                    config["components"][component_prefix + "/" + action_name] = {  # type: ignore
+                    components[component_prefix + "/" + action_name] = {
                         "unique_id": f"{unique_id_prefix}-unit-system-{unit_name}-{action_name}",
                         "default_entity_id": (
                             f"button.{hostname}_unit_system_{unit_name}_{action_name}"
@@ -257,6 +250,16 @@ class _State:
                         ),
                     }
 
+        config = {
+            "device": {"identifiers": [hostname], "name": hostname},
+            "origin": {
+                "name": package_metadata["Name"],
+                "sw_version": package_metadata["Version"],
+                "support_url": package_metadata["Home-page"],
+            },
+            "availability": {"topic": self.mqtt_availability_topic},
+            "components": components,
+        }
         _LOGGER.debug("publishing home assistant config on %s", discovery_topic)
         await mqtt_client.publish(
             topic=discovery_topic, payload=json.dumps(config), retain=False
@@ -483,6 +486,8 @@ async def _dbus_signal_loop(*, state: _State, mqtt_client: aiomqtt.Client) -> No
             msggen=systemctl_mqtt._dbus.service_manager.ServiceManager(),
             router=router,
         )
+        # pylint: disable-next=fixme
+        # TODO consider asyncio.TaskGroup (added in python3.11)
         await asyncio.gather(
             *[
                 _dbus_signal_loop_preparing_for_shutdown(
@@ -565,7 +570,8 @@ async def _run(  # pylint: disable=too-many-arguments
                 payload=_MQTT_PAYLOAD_AVAILABLE,
                 retain=True,
             )
-            # asynpio.TaskGroup added in python3.11
+            # pylint: disable-next=fixme
+            # TODO consider asyncio.TaskGroup (added in python3.11)
             await asyncio.gather(
                 _mqtt_message_loop(state=state, mqtt_client=mqtt_client),
                 _dbus_signal_loop(state=state, mqtt_client=mqtt_client),

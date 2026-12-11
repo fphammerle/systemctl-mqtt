@@ -16,10 +16,28 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import re
+import typing
 
 import systemctl_mqtt._utils
 
 NODE_ID_ALLOWED_CHARS = r"a-zA-Z0-9_-"
+
+
+class MQTTDeviceDiscoveryComponentConfig(typing.TypedDict):
+    """component in home assistant's mqtt device discovery payload"""
+
+    # https://www.home-assistant.io/integrations/mqtt/#device-discovery-payload
+    unique_id: str
+    default_entity_id: str
+    name: str
+    platform: str
+    # binary_sensor & sensor
+    state_topic: typing.NotRequired[str]
+    # button
+    command_topic: typing.NotRequired[str]
+    # binary_sensor
+    payload_on: typing.NotRequired[str]
+    payload_off: typing.NotRequired[str]
 
 
 def get_default_discovery_object_id() -> str:
