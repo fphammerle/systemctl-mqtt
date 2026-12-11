@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- declare compatibility with `python3.14`
+- declare compatibility with `python3.14` & `python3.15`
 - specify build dependencies & build backend in `pyproject.toml`
 
 ### Removed
