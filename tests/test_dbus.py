@@ -332,19 +332,19 @@ async def test__dbus_signal_loop(monitored_system_unit_names: list[str]) -> None
         dbus_router_mock.filter = unittest.mock.MagicMock()
         dbus_router_mock.filter.return_value.__enter__.return_value = msg_queue
         state_mock.monitored_system_unit_names = monitored_system_unit_names
-        # asyncio.TaskGroup added in python3.11
-        loop_task = asyncio.create_task(
-            systemctl_mqtt._dbus_signal_loop(
-                state=state_mock, mqtt_client=unittest.mock.MagicMock()
+        async with asyncio.TaskGroup() as task_group:
+            loop_task = task_group.create_task(
+                systemctl_mqtt._dbus_signal_loop(
+                    state=state_mock, mqtt_client=unittest.mock.MagicMock()
+                )
             )
-        )
 
-        async def _abort_after_msg_queue():
-            await msg_queue.join()
-            loop_task.cancel()
+            async def _abort_after_msg_queue():
+                await msg_queue.join()
+                loop_task.cancel()
 
-        with pytest.raises(asyncio.exceptions.CancelledError):
-            await asyncio.gather(*(loop_task, _abort_after_msg_queue()))
+            task_group.create_task(_abort_after_msg_queue())
+        assert loop_task.cancelled()
     assert unittest.mock.call(bus="SYSTEM") in open_dbus_router_mock.call_args_list
     dbus_router_mock.filter.assert_called_once()
     (filter_match_rule,) = dbus_router_mock.filter.call_args[0]
@@ -413,23 +413,24 @@ async def test__dbus_signal_loop_unit() -> None:
         await msg_queue.put(jeepney.low_level.Message(header=None, body=()))
     dbus_router_mock.filter = unittest.mock.MagicMock()
     dbus_router_mock.filter.return_value.__enter__.return_value = msg_queue
-    loop_task = asyncio.create_task(
-        systemctl_mqtt._dbus_signal_loop_unit(
-            state=state,
-            mqtt_client=mqtt_client_mock,
-            dbus_router=dbus_router_mock,
-            bus_proxy=bus_proxy_mock,
-            unit_name="foo.service",
-            unit_path="/org/freedesktop/systemd1/unit/whatever_2eservice",
+    async with asyncio.TaskGroup() as task_group:
+        loop_task = task_group.create_task(
+            systemctl_mqtt._dbus_signal_loop_unit(
+                state=state,
+                mqtt_client=mqtt_client_mock,
+                dbus_router=dbus_router_mock,
+                bus_proxy=bus_proxy_mock,
+                unit_name="foo.service",
+                unit_path="/org/freedesktop/systemd1/unit/whatever_2eservice",
+            )
         )
-    )
 
-    async def _abort_after_msg_queue():
-        await msg_queue.join()
-        loop_task.cancel()
+        async def _abort_after_msg_queue():
+            await msg_queue.join()
+            loop_task.cancel()
 
-    with pytest.raises(asyncio.exceptions.CancelledError):
-        await asyncio.gather(*(loop_task, _abort_after_msg_queue()))
+        task_group.create_task(_abort_after_msg_queue())
+    assert loop_task.cancelled()
     bus_proxy_mock.AddMatch.assert_awaited_once()
     (match_rule,), add_match_kwargs = bus_proxy_mock.AddMatch.await_args
     assert match_rule.header_fields["interface"] == "org.freedesktop.DBus.Properties"
