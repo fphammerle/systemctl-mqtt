@@ -67,6 +67,7 @@ class _State:
         homeassistant_discovery_object_id: str,
         poweroff_delay: datetime.timedelta,
         monitored_system_unit_names: list[str],
+        retain_system_unit_active_state: bool = False,
         controlled_system_unit_names: list[str],
     ) -> None:
         self._mqtt_topic_prefix = mqtt_topic_prefix
@@ -79,6 +80,7 @@ class _State:
         self._shutdown_lock_mutex = threading.Lock()
         self.poweroff_delay = poweroff_delay
         self._monitored_system_unit_names = monitored_system_unit_names
+        self._retain_system_unit_active_state = retain_system_unit_active_state
         self._controlled_system_unit_names = controlled_system_unit_names
 
     @property
@@ -104,6 +106,10 @@ class _State:
     @property
     def monitored_system_unit_names(self) -> list[str]:
         return self._monitored_system_unit_names
+
+    @property
+    def retain_system_unit_active_state(self) -> bool:
+        return self._retain_system_unit_active_state
 
     @property
     def controlled_system_unit_names(self) -> list[str]:
@@ -460,7 +466,11 @@ async def _dbus_signal_loop_unit(  # pylint: disable=too-many-arguments
         unit_name=unit_name
     )
     ((_, last_active_state),) = await unit_proxy.Get(property_name="ActiveState")
-    await mqtt_client.publish(topic=active_state_topic, payload=last_active_state)
+    await mqtt_client.publish(
+        topic=active_state_topic,
+        payload=last_active_state,
+        retain=state.retain_system_unit_active_state,
+    )
     with dbus_router.filter(unit_properties_changed_match_rule) as queue:
         while True:
             await queue.get()
@@ -469,7 +479,9 @@ async def _dbus_signal_loop_unit(  # pylint: disable=too-many-arguments
             )
             if current_active_state != last_active_state:
                 await mqtt_client.publish(
-                    topic=active_state_topic, payload=current_active_state
+                    topic=active_state_topic,
+                    payload=current_active_state,
+                    retain=state.retain_system_unit_active_state,
                 )
                 last_active_state = current_active_state
             queue.task_done()
@@ -525,6 +537,7 @@ async def _run(  # pylint: disable=too-many-arguments
     homeassistant_discovery_object_id: str,
     poweroff_delay: datetime.timedelta,
     monitored_system_unit_names: list[str],
+    retain_system_unit_active_state: bool = False,
     controlled_system_unit_names: list[str],
     mqtt_disable_tls: bool = False,
 ) -> None:
@@ -534,6 +547,7 @@ async def _run(  # pylint: disable=too-many-arguments
         homeassistant_discovery_object_id=homeassistant_discovery_object_id,
         poweroff_delay=poweroff_delay,
         monitored_system_unit_names=monitored_system_unit_names,
+        retain_system_unit_active_state=retain_system_unit_active_state,
         controlled_system_unit_names=controlled_system_unit_names,
     )
     _LOGGER.info(
@@ -651,6 +665,12 @@ def _main() -> None:
         help="e.g. --monitor-system-unit ssh.service --monitor-system-unit custom.service",
     )
     argparser.add_argument(
+        "--retain-system-unit-active-state",
+        action="store_true",
+        help="publish ActiveState of units in --monitor-system-unit"
+        " with MQTT retain flag",
+    )
+    argparser.add_argument(
         "--control-system-unit",
         type=str,
         metavar="UNIT_NAME",
@@ -699,6 +719,7 @@ def _main() -> None:
             homeassistant_discovery_object_id=args.homeassistant_discovery_object_id,
             poweroff_delay=datetime.timedelta(seconds=args.poweroff_delay_seconds),
             monitored_system_unit_names=args.monitored_system_unit_names or [],
+            retain_system_unit_active_state=args.retain_system_unit_active_state,
             controlled_system_unit_names=args.controlled_system_unit_names or [],
         )
     )

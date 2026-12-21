@@ -57,6 +57,12 @@ systemctl-mqtt --mqtt-username me --mqtt-password-file /run/secrets/password …
 systemctl-mqtt --mqtt-username me --mqtt-password secret …
 ```
 
+### Birth & Last Will Messages
+
+`systemctl-mqtt` publishes retained messages with payload `online` on connect
+and `offline` on disconnect (as last will on connection loss) on topic
+`systemctl/[hostname]/status`.
+
 ### Schedule Poweroff
 
 Schedule poweroff by sending a MQTT message to topic `systemctl/hostname/poweroff`.
@@ -94,6 +100,12 @@ $ systemctl-mqtt --monitor-system-unit foo.service
 ```
 enables reports on topic
 `systemctl/[hostname]/unit/system/[unit_name]/active-state`.
+
+Add `--retain-system-unit-active-state` to publish these reports with the MQTT
+retain flag, so that new subscribers immediately receive the last known state.
+When enabling this flag, it is recommended to also subscribe to the
+[birth & last will messages](#birth--last-will-messages), as retained state
+may be outdated when `systemctl-mqtt` stopped or lost its connection.
 
 ### Control System Units
 
