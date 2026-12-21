@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - declare compatibility with `python3.14` & `python3.15`
 - specify build dependencies & build backend in `pyproject.toml`
+- command-line option `--retain-system-unit-active-state` to publish
+  `ActiveState` of monitored system units with MQTT retain flag
+  ([#201](https://github.com/fphammerle/systemctl-mqtt/issues/201))
 
 ### Removed
 - compatibility with `python3.10`

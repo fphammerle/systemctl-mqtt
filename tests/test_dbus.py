@@ -379,13 +379,17 @@ def _mock_get_active_state_reply(state: str) -> unittest.mock.MagicMock:
 
 
 @pytest.mark.asyncio
-async def test__dbus_signal_loop_unit() -> None:
+@pytest.mark.parametrize("retain_system_unit_active_state", [False, True])
+async def test__dbus_signal_loop_unit(
+    retain_system_unit_active_state: bool,
+) -> None:
     state = systemctl_mqtt._State(
         mqtt_topic_prefix="prefix",
         homeassistant_discovery_prefix="unused",
         homeassistant_discovery_object_id="unused",
         poweroff_delay=datetime.timedelta(),
         monitored_system_unit_names=[],
+        retain_system_unit_active_state=retain_system_unit_active_state,
         controlled_system_unit_names=[],
     )
     mqtt_client_mock = unittest.mock.AsyncMock()
@@ -438,7 +442,9 @@ async def test__dbus_signal_loop_unit() -> None:
     assert not add_match_kwargs
     assert mqtt_client_mock.publish.await_args_list == [
         unittest.mock.call(
-            topic="prefix/unit/system/foo.service/active-state", payload=s
+            topic="prefix/unit/system/foo.service/active-state",
+            payload=s,
+            retain=retain_system_unit_active_state,
         )
         for s in [  # consecutive duplicates filtered
             "active",

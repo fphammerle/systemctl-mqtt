@@ -182,6 +182,7 @@ def test__main(
         homeassistant_discovery_object_id="systemctl-mqtt-hostname",
         poweroff_delay=datetime.timedelta(seconds=4),
         monitored_system_unit_names=[],
+        retain_system_unit_active_state=False,
         controlled_system_unit_names=[],
     )
 
@@ -231,6 +232,7 @@ def test__main_password_file(tmpdir, password_file_content, expected_password):
         homeassistant_discovery_object_id="systemctl-mqtt-hostname",
         poweroff_delay=datetime.timedelta(seconds=4),
         monitored_system_unit_names=[],
+        retain_system_unit_active_state=False,
         controlled_system_unit_names=[],
     )
 
@@ -325,3 +327,24 @@ def test__main_poweroff_delay(args, poweroff_delay):
         systemctl_mqtt._main()
     run_mock.assert_called_once()
     assert run_mock.call_args[1]["poweroff_delay"] == poweroff_delay
+
+
+@pytest.mark.parametrize(
+    ("args", "retain_system_unit_active_state"),
+    [
+        ([], False),
+        (["--retain-system-unit-active-state"], True),
+    ],
+)
+def test__main_retain_system_unit_active_state(
+    args: list[str], retain_system_unit_active_state: bool
+) -> None:
+    with unittest.mock.patch("systemctl_mqtt._run") as run_mock, unittest.mock.patch(
+        "sys.argv", ["", "--mqtt-host", "mqtt-broker.local"] + args
+    ):
+        systemctl_mqtt._main()
+    run_mock.assert_called_once()
+    assert (
+        run_mock.call_args[1]["retain_system_unit_active_state"]
+        == retain_system_unit_active_state
+    )
