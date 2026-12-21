@@ -106,6 +106,9 @@ retain flag, so that new subscribers immediately receive the last known state.
 When enabling this flag, it is recommended to also subscribe to the
 [birth & last will messages](#birth--last-will-messages), as retained state
 may be outdated when `systemctl-mqtt` stopped or lost its connection.
+After restarting without a unit's `--monitor-system-unit` or without
+`--retain-system-unit-active-state`, the retained state is not cleared
+automatically.
 
 ### Control System Units
 
