@@ -293,7 +293,17 @@ async def test__run_sigint(mqtt_topic_prefix: str):
         "systemctl_mqtt._dbus.login_manager.get_login_manager_proxy",
         return_value=login_manager_mock,
     ), unittest.mock.patch(
-        "asyncio.gather", side_effect=KeyboardInterrupt
+        # Simulates Ctrl+C at the point where _run starts the MQTT & D-Bus
+        # loops (they never actually run) by letting _run's asyncio.gather
+        # raise KeyboardInterrupt directly in the awaiting coroutine, so
+        # that pytest.raises below catches it.
+        # This only works as long as _run uses asyncio.gather: with
+        # asyncio.TaskGroup, a KeyboardInterrupt raised within a task
+        # escapes the event loop and aborts the entire pytest run. Then,
+        # cancel the task running _run instead (as asyncio.run does on
+        # SIGINT since python3.11) and expect asyncio.CancelledError.
+        "asyncio.gather",
+        side_effect=KeyboardInterrupt,
     ):
         login_manager_mock.Inhibit.return_value = (jeepney.fds.FileDescriptor(-1),)
         login_manager_mock.Get.return_value = (("b", False),)
